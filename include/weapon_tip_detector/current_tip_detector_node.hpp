@@ -105,6 +105,13 @@ private:
 
   bool palmReferenceLoadedForSlot(int slot_id) const;
 
+  bool isValidReferenceFieldSide(const std::string & field_side) const;
+
+  std::string resolveReferencePath(
+    const std::string & configured_path,
+    int slot_id,
+    const std::string & file_suffix) const;
+
 private:
   int current_slot_id_{3};
   std::vector<std::string> slot_tip_types_;
@@ -187,6 +194,10 @@ private:
   TipProfile fist_stem_profile_;
 
   TipProfile palm_profile_;
+
+  std::string reference_field_side_{"red"};
+  std::string reference_root_directory_{"config/reference"};
+  bool reference_field_side_valid_{true};
 
   bool palm_reference_enable_{false};
   PalmReferenceSlotParams palm_reference_slot3_params_;

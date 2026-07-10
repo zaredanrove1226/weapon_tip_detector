@@ -379,13 +379,23 @@ current_tip_detector_node:
     palm_dark_score_weight: 0.10
 
     ############################################################
-    # palm reference
-    # 默认关闭；仅作为紧急备用方案保留。
+    # reference fallback
+    #
+    # 正常检测始终优先；reference 仅在正常检测完全失败后兜底。
+    # 目前仍只接入 palm（slot 3 / slot 4），并且默认关闭。
+    #
+    # reference_field_side 只允许 red / blue。
+    # 当每个 slot 的显式路径为空时，程序自动生成：
+    #   config/reference/<red|blue>/slotN_empty_Color.png
+    #   config/reference/<red|blue>/slotN_empty_Depth.png
     ############################################################
+    reference_field_side: "red"
+    reference_root_directory: "config/reference"
     palm_reference_enable: false
 
-    palm_reference_slot3_empty_rgb_path: "config/reference/slot3_empty_Color.png"
-    palm_reference_slot3_empty_depth_path: "config/reference/slot3_empty_Depth.png"
+    # 留空表示使用上面的红/蓝场自动路径；非空时作为显式覆盖。
+    palm_reference_slot3_empty_rgb_path: ""
+    palm_reference_slot3_empty_depth_path: ""
     palm_reference_slot3_dark_gray_threshold: 90
     palm_reference_slot3_rgb_diff_threshold: 35
     palm_reference_slot3_depth_delta: 0.04
@@ -395,9 +405,10 @@ current_tip_detector_node:
     palm_reference_slot3_min_height: 35
     palm_reference_slot3_min_aspect_ratio: 0.35
     palm_reference_slot3_min_fill_ratio: 0.05
+    palm_reference_slot3_stable_required_frames: 3
 
-    palm_reference_slot4_empty_rgb_path: "config/reference/slot4_empty_Color.png"
-    palm_reference_slot4_empty_depth_path: "config/reference/slot4_empty_Depth.png"
+    palm_reference_slot4_empty_rgb_path: ""
+    palm_reference_slot4_empty_depth_path: ""
     palm_reference_slot4_dark_gray_threshold: 90
     palm_reference_slot4_rgb_diff_threshold: 35
     palm_reference_slot4_depth_delta: 0.04
@@ -407,3 +418,4 @@ current_tip_detector_node:
     palm_reference_slot4_min_height: 40
     palm_reference_slot4_min_aspect_ratio: 0.45
     palm_reference_slot4_min_fill_ratio: 0.08
+    palm_reference_slot4_stable_required_frames: 3

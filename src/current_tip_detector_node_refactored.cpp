@@ -113,74 +113,150 @@ void CurrentTipDetectorNode::declareAndLoadParameters()
       0.41, 0.07, 0.18, 0.55
     });
 
-  // --- 新增 PalmReference 参数 ---
+  // Reference fallback field selection.
+  // Normal detection is independent of these parameters.
+  reference_field_side_ =
+    this->declare_parameter<std::string>("reference_field_side", "red");
+  reference_root_directory_ =
+    this->declare_parameter<std::string>(
+      "reference_root_directory",
+      "config/reference");
+
+  reference_field_side_valid_ =
+    isValidReferenceFieldSide(reference_field_side_);
+
+  if (!reference_field_side_valid_) {
+    RCLCPP_WARN(
+      this->get_logger(),
+      "Invalid reference_field_side='%s'. Supported values are 'red' and 'blue'. "
+      "Reference fallback will remain unavailable; normal detection is unaffected.",
+      reference_field_side_.c_str());
+  }
+
   palm_reference_enable_ =
-      this->declare_parameter<bool>("palm_reference_enable", false);
+    this->declare_parameter<bool>("palm_reference_enable", false);
+
+  // An explicit per-slot path overrides the generated red/blue path.
+  // When empty, paths are generated as:
+  //   <reference_root_directory>/<reference_field_side>/slotN_empty_Color.png
+  //   <reference_root_directory>/<reference_field_side>/slotN_empty_Depth.png
 
   // slot3
   {
-      const std::string rgb_path =
-          this->declare_parameter<std::string>("palm_reference_slot3_empty_rgb_path", "");
-      const std::string depth_path =
-          this->declare_parameter<std::string>("palm_reference_slot3_empty_depth_path", "");
+    const std::string rgb_override =
+      this->declare_parameter<std::string>(
+        "palm_reference_slot3_empty_rgb_path",
+        "");
+    const std::string depth_override =
+      this->declare_parameter<std::string>(
+        "palm_reference_slot3_empty_depth_path",
+        "");
 
-      palm_reference_slot3_params_.empty_rgb_path = resolvePackagePath(rgb_path);
-      palm_reference_slot3_params_.empty_depth_path = resolvePackagePath(depth_path);
+    palm_reference_slot3_params_.empty_rgb_path =
+      resolveReferencePath(rgb_override, 3, "empty_Color.png");
+    palm_reference_slot3_params_.empty_depth_path =
+      resolveReferencePath(depth_override, 3, "empty_Depth.png");
 
-      palm_reference_slot3_params_.dark_gray_threshold =
-          this->declare_parameter<int>("palm_reference_slot3_dark_gray_threshold", 90);
-      palm_reference_slot3_params_.rgb_diff_threshold =
-          this->declare_parameter<int>("palm_reference_slot3_rgb_diff_threshold", 35);
-      palm_reference_slot3_params_.depth_delta =
-          this->declare_parameter<double>("palm_reference_slot3_depth_delta", 0.04);
-      palm_reference_slot3_params_.allow_depth_hole =
-          this->declare_parameter<bool>("palm_reference_slot3_allow_depth_hole", true);
+    palm_reference_slot3_params_.dark_gray_threshold =
+      this->declare_parameter<int>(
+        "palm_reference_slot3_dark_gray_threshold",
+        90);
+    palm_reference_slot3_params_.rgb_diff_threshold =
+      this->declare_parameter<int>(
+        "palm_reference_slot3_rgb_diff_threshold",
+        35);
+    palm_reference_slot3_params_.depth_delta =
+      this->declare_parameter<double>(
+        "palm_reference_slot3_depth_delta",
+        0.04);
+    palm_reference_slot3_params_.allow_depth_hole =
+      this->declare_parameter<bool>(
+        "palm_reference_slot3_allow_depth_hole",
+        true);
 
-      palm_reference_slot3_params_.min_area =
-          this->declare_parameter<int>("palm_reference_slot3_min_area", 300);
-      palm_reference_slot3_params_.min_width =
-          this->declare_parameter<int>("palm_reference_slot3_min_width", 40);
-      palm_reference_slot3_params_.min_height =
-          this->declare_parameter<int>("palm_reference_slot3_min_height", 10);
-      palm_reference_slot3_params_.min_aspect_ratio =
-          this->declare_parameter<double>("palm_reference_slot3_min_aspect_ratio", 1.5);
-      palm_reference_slot3_params_.min_fill_ratio =
-          this->declare_parameter<double>("palm_reference_slot3_min_fill_ratio", 0.18);
-      palm_reference_slot3_params_.stable_required_frames =
-          this->declare_parameter<int>("palm_reference_slot3_stable_required_frames", 3);
+    palm_reference_slot3_params_.min_area =
+      this->declare_parameter<int>(
+        "palm_reference_slot3_min_area",
+        300);
+    palm_reference_slot3_params_.min_width =
+      this->declare_parameter<int>(
+        "palm_reference_slot3_min_width",
+        40);
+    palm_reference_slot3_params_.min_height =
+      this->declare_parameter<int>(
+        "palm_reference_slot3_min_height",
+        10);
+    palm_reference_slot3_params_.min_aspect_ratio =
+      this->declare_parameter<double>(
+        "palm_reference_slot3_min_aspect_ratio",
+        1.5);
+    palm_reference_slot3_params_.min_fill_ratio =
+      this->declare_parameter<double>(
+        "palm_reference_slot3_min_fill_ratio",
+        0.18);
+    palm_reference_slot3_params_.stable_required_frames =
+      this->declare_parameter<int>(
+        "palm_reference_slot3_stable_required_frames",
+        3);
   }
 
   // slot4
   {
-      const std::string rgb_path =
-          this->declare_parameter<std::string>("palm_reference_slot4_empty_rgb_path", "");
-      const std::string depth_path =
-          this->declare_parameter<std::string>("palm_reference_slot4_empty_depth_path", "");
+    const std::string rgb_override =
+      this->declare_parameter<std::string>(
+        "palm_reference_slot4_empty_rgb_path",
+        "");
+    const std::string depth_override =
+      this->declare_parameter<std::string>(
+        "palm_reference_slot4_empty_depth_path",
+        "");
 
-      palm_reference_slot4_params_.empty_rgb_path = resolvePackagePath(rgb_path);
-      palm_reference_slot4_params_.empty_depth_path = resolvePackagePath(depth_path);
+    palm_reference_slot4_params_.empty_rgb_path =
+      resolveReferencePath(rgb_override, 4, "empty_Color.png");
+    palm_reference_slot4_params_.empty_depth_path =
+      resolveReferencePath(depth_override, 4, "empty_Depth.png");
 
-      palm_reference_slot4_params_.dark_gray_threshold =
-          this->declare_parameter<int>("palm_reference_slot4_dark_gray_threshold", 90);
-      palm_reference_slot4_params_.rgb_diff_threshold =
-          this->declare_parameter<int>("palm_reference_slot4_rgb_diff_threshold", 35);
-      palm_reference_slot4_params_.depth_delta =
-          this->declare_parameter<double>("palm_reference_slot4_depth_delta", 0.04);
-      palm_reference_slot4_params_.allow_depth_hole =
-          this->declare_parameter<bool>("palm_reference_slot4_allow_depth_hole", true);
+    palm_reference_slot4_params_.dark_gray_threshold =
+      this->declare_parameter<int>(
+        "palm_reference_slot4_dark_gray_threshold",
+        90);
+    palm_reference_slot4_params_.rgb_diff_threshold =
+      this->declare_parameter<int>(
+        "palm_reference_slot4_rgb_diff_threshold",
+        35);
+    palm_reference_slot4_params_.depth_delta =
+      this->declare_parameter<double>(
+        "palm_reference_slot4_depth_delta",
+        0.04);
+    palm_reference_slot4_params_.allow_depth_hole =
+      this->declare_parameter<bool>(
+        "palm_reference_slot4_allow_depth_hole",
+        true);
 
-      palm_reference_slot4_params_.min_area =
-          this->declare_parameter<int>("palm_reference_slot4_min_area", 300);
-      palm_reference_slot4_params_.min_width =
-          this->declare_parameter<int>("palm_reference_slot4_min_width", 40);
-      palm_reference_slot4_params_.min_height =
-          this->declare_parameter<int>("palm_reference_slot4_min_height", 10);
-      palm_reference_slot4_params_.min_aspect_ratio =
-          this->declare_parameter<double>("palm_reference_slot4_min_aspect_ratio", 1.5);
-      palm_reference_slot4_params_.min_fill_ratio =
-          this->declare_parameter<double>("palm_reference_slot4_min_fill_ratio", 0.18);
-      palm_reference_slot4_params_.stable_required_frames =
-          this->declare_parameter<int>("palm_reference_slot4_stable_required_frames", 3);
+    palm_reference_slot4_params_.min_area =
+      this->declare_parameter<int>(
+        "palm_reference_slot4_min_area",
+        300);
+    palm_reference_slot4_params_.min_width =
+      this->declare_parameter<int>(
+        "palm_reference_slot4_min_width",
+        40);
+    palm_reference_slot4_params_.min_height =
+      this->declare_parameter<int>(
+        "palm_reference_slot4_min_height",
+        10);
+    palm_reference_slot4_params_.min_aspect_ratio =
+      this->declare_parameter<double>(
+        "palm_reference_slot4_min_aspect_ratio",
+        1.5);
+    palm_reference_slot4_params_.min_fill_ratio =
+      this->declare_parameter<double>(
+        "palm_reference_slot4_min_fill_ratio",
+        0.18);
+    palm_reference_slot4_params_.stable_required_frames =
+      this->declare_parameter<int>(
+        "palm_reference_slot4_stable_required_frames",
+        3);
   }
 
   if (slot_tip_types_.size() != 6) {
@@ -268,7 +344,7 @@ void CurrentTipDetectorNode::setupModules()
   detection_pipeline_ = std::make_unique<DetectionPipeline>(makeDetectionPipelineConfig());
   preview_debugger_ = std::make_unique<PreviewDebugger>(makePreviewDebuggerConfig());
 
-  if (palm_reference_enable_) {
+  if (palm_reference_enable_ && reference_field_side_valid_) {
     palm_reference_slot3_loaded_ =
       palm_reference_detector_.loadReference(3, palm_reference_slot3_params_);
     palm_reference_slot4_loaded_ =
@@ -276,19 +352,30 @@ void CurrentTipDetectorNode::setupModules()
 
     RCLCPP_INFO(
       this->get_logger(),
-      "Palm reference fallback slot3 load: %s, rgb=%s, depth=%s",
+      "Palm reference fallback field=%s slot3 load: %s, rgb=%s, depth=%s",
+      reference_field_side_.c_str(),
       palm_reference_slot3_loaded_ ? "ok" : "failed",
       palm_reference_slot3_params_.empty_rgb_path.c_str(),
       palm_reference_slot3_params_.empty_depth_path.c_str());
 
     RCLCPP_INFO(
       this->get_logger(),
-      "Palm reference fallback slot4 load: %s, rgb=%s, depth=%s",
+      "Palm reference fallback field=%s slot4 load: %s, rgb=%s, depth=%s",
+      reference_field_side_.c_str(),
       palm_reference_slot4_loaded_ ? "ok" : "failed",
       palm_reference_slot4_params_.empty_rgb_path.c_str(),
       palm_reference_slot4_params_.empty_depth_path.c_str());
+  } else if (palm_reference_enable_) {
+    RCLCPP_WARN(
+      this->get_logger(),
+      "Palm reference fallback requested but reference_field_side='%s' is invalid. "
+      "Fallback is unavailable; normal detection remains active.",
+      reference_field_side_.c_str());
   } else {
-    RCLCPP_INFO(this->get_logger(), "Palm reference fallback disabled.");
+    RCLCPP_INFO(
+      this->get_logger(),
+      "Palm reference fallback disabled. Configured field=%s",
+      reference_field_side_.c_str());
   }
 
   preview_debugger_->createWindowIfEnabled();
@@ -370,6 +457,39 @@ std::string CurrentTipDetectorNode::resolvePackagePath(
       e.what());
     return path;
   }
+}
+
+bool CurrentTipDetectorNode::isValidReferenceFieldSide(
+  const std::string & field_side) const
+{
+  return field_side == "red" || field_side == "blue";
+}
+
+std::string CurrentTipDetectorNode::resolveReferencePath(
+  const std::string & configured_path,
+  const int slot_id,
+  const std::string & file_suffix) const
+{
+  if (!configured_path.empty()) {
+    return resolvePackagePath(configured_path);
+  }
+
+  std::string root = reference_root_directory_;
+  if (root.empty()) {
+    root = "config/reference";
+  }
+
+  while (root.size() > 1 && root.back() == '/') {
+    root.pop_back();
+  }
+
+  const std::string generated_path =
+    root + "/" +
+    reference_field_side_ + "/slot" +
+    std::to_string(slot_id) + "_" +
+    file_suffix;
+
+  return resolvePackagePath(generated_path);
 }
 
 TipProfile CurrentTipDetectorNode::declareProfile(

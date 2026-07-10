@@ -23,11 +23,18 @@ def generate_launch_description():
     )
 
     current_slot_id = LaunchConfiguration('current_slot_id')
+    reference_field_side = LaunchConfiguration('reference_field_side')
 
     declare_current_slot_id = DeclareLaunchArgument(
         'current_slot_id',
         default_value='4',
         description='Current weapon tip slot id. Valid range: 1~6.'
+    )
+
+    declare_reference_field_side = DeclareLaunchArgument(
+        'reference_field_side',
+        default_value='red',
+        description='Reference fallback field side. Supported values: red or blue.'
     )
 
     realsense_launch = IncludeLaunchDescription(
@@ -49,12 +56,14 @@ def generate_launch_description():
             config_file,
             {
                 'current_slot_id': current_slot_id,
+                'reference_field_side': reference_field_side,
             }
         ],
     )
 
     return LaunchDescription([
         declare_current_slot_id,
+        declare_reference_field_side,
         realsense_launch,
         current_tip_detector_node,
     ])
