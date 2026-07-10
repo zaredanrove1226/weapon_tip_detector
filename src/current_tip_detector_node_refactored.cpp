@@ -146,6 +146,8 @@ void CurrentTipDetectorNode::declareAndLoadParameters()
           this->declare_parameter<double>("palm_reference_slot3_min_aspect_ratio", 1.5);
       palm_reference_slot3_params_.min_fill_ratio =
           this->declare_parameter<double>("palm_reference_slot3_min_fill_ratio", 0.18);
+      palm_reference_slot3_params_.stable_required_frames =
+          this->declare_parameter<int>("palm_reference_slot3_stable_required_frames", 3);
   }
 
   // slot4
@@ -177,6 +179,8 @@ void CurrentTipDetectorNode::declareAndLoadParameters()
           this->declare_parameter<double>("palm_reference_slot4_min_aspect_ratio", 1.5);
       palm_reference_slot4_params_.min_fill_ratio =
           this->declare_parameter<double>("palm_reference_slot4_min_fill_ratio", 0.18);
+      palm_reference_slot4_params_.stable_required_frames =
+          this->declare_parameter<int>("palm_reference_slot4_stable_required_frames", 3);
   }
 
   if (slot_tip_types_.size() != 6) {
@@ -265,20 +269,26 @@ void CurrentTipDetectorNode::setupModules()
   preview_debugger_ = std::make_unique<PreviewDebugger>(makePreviewDebuggerConfig());
 
   if (palm_reference_enable_) {
-      bool ok3 = palm_reference_detector_.loadReference(3, palm_reference_slot3_params_);
-      bool ok4 = palm_reference_detector_.loadReference(4, palm_reference_slot4_params_);
+    palm_reference_slot3_loaded_ =
+      palm_reference_detector_.loadReference(3, palm_reference_slot3_params_);
+    palm_reference_slot4_loaded_ =
+      palm_reference_detector_.loadReference(4, palm_reference_slot4_params_);
 
-      RCLCPP_INFO(this->get_logger(), "Palm reference slot3 load: %s, rgb=%s, depth=%s",
-                  ok3 ? "ok" : "failed",
-                  palm_reference_slot3_params_.empty_rgb_path.c_str(),
-                  palm_reference_slot3_params_.empty_depth_path.c_str());
+    RCLCPP_INFO(
+      this->get_logger(),
+      "Palm reference fallback slot3 load: %s, rgb=%s, depth=%s",
+      palm_reference_slot3_loaded_ ? "ok" : "failed",
+      palm_reference_slot3_params_.empty_rgb_path.c_str(),
+      palm_reference_slot3_params_.empty_depth_path.c_str());
 
-      RCLCPP_INFO(this->get_logger(), "Palm reference slot4 load: %s, rgb=%s, depth=%s",
-                  ok4 ? "ok" : "failed",
-                  palm_reference_slot4_params_.empty_rgb_path.c_str(),
-                  palm_reference_slot4_params_.empty_depth_path.c_str());
+    RCLCPP_INFO(
+      this->get_logger(),
+      "Palm reference fallback slot4 load: %s, rgb=%s, depth=%s",
+      palm_reference_slot4_loaded_ ? "ok" : "failed",
+      palm_reference_slot4_params_.empty_rgb_path.c_str(),
+      palm_reference_slot4_params_.empty_depth_path.c_str());
   } else {
-      RCLCPP_INFO(this->get_logger(), "Palm reference diff disabled.");
+    RCLCPP_INFO(this->get_logger(), "Palm reference fallback disabled.");
   }
 
   preview_debugger_->createWindowIfEnabled();
@@ -685,6 +695,8 @@ void CurrentTipDetectorNode::currentSlotCallback(
     detection_pipeline_->resetStableHistory();
   }
 
+  resetPalmReferenceFallbackState();
+
   RCLCPP_INFO(
     this->get_logger(),
     "Updated current_slot_id: %d, expected_tip_type: %s",
@@ -810,60 +822,70 @@ void CurrentTipDetectorNode::syncedImageCallback(
   const std::string tip_type = expectedTipType(current_slot_id_);
   const TipProfile main_profile = profileForType(tip_type);
 
-  DetectionResult result;
+  // 正常检测始终优先运行。reference 不能替代、否决或污染正常检测。
+  DetectionResult result = detection_pipeline_->process(
+    preview_bgr,
+    color_depth,
+    distance_mask,
+    display_roi,
+    detect_roi,
+    tip_type,
+    main_profile,
+    makeProfileBundle());
 
-  const bool use_palm_reference =
-      palm_reference_enable_ &&
-      tip_type == "palm" &&
-      (current_slot_id_ == 3 || current_slot_id_ == 4);
+  // raw 和 stable 都为 false，才认为正常检测在当前帧真正失败。
+  // 如果 normal raw 已经通过但仍在等待自身稳定帧，则继续等待 normal，
+  // 不允许 reference 抢先确认。
+  const bool normal_failed =
+    !result.raw_present &&
+    !result.stable_present;
 
-  if (use_palm_reference) {
-      // 选择 slot 参数
-      const PalmReferenceSlotParams & ref_params =
-          (current_slot_id_ == 3) ? palm_reference_slot3_params_ : palm_reference_slot4_params_;
+  const bool use_palm_reference_fallback =
+    normal_failed &&
+    palm_reference_enable_ &&
+    tip_type == "palm" &&
+    (current_slot_id_ == 3 || current_slot_id_ == 4) &&
+    palmReferenceLoadedForSlot(current_slot_id_);
 
-      // 先加载 reference，如果没加载就打印 warn
-      if (!palm_reference_detector_.loadReference(current_slot_id_, ref_params)) {
-          RCLCPP_WARN(this->get_logger(),
-                      "Palm reference images not loaded for slot %d. Using normal detection.", 
-                      current_slot_id_);
-          result = detection_pipeline_->process(
-              preview_bgr,
-              color_depth,
-              distance_mask,
-              display_roi,
-              detect_roi,
-              tip_type,
-              main_profile,
-              makeProfileBundle());
-      } else {
-          // 执行 palm reference evaluate
-          const PalmReferenceResult ref_result =
-              palm_reference_detector_.evaluate(
-                  current_slot_id_,
-                  preview_bgr,
-                  color_depth,
-                  detect_roi);
+  if (!normal_failed) {
+    // 正常方法有证据或已经成功，清空取巧方法的历史。
+    resetPalmReferenceFallbackState();
+  } else if (use_palm_reference_fallback) {
+    const PalmReferenceResult ref_result =
+      palm_reference_detector_.evaluate(
+        current_slot_id_,
+        preview_bgr,
+        color_depth,
+        detect_roi);
 
-          result = convertPalmReferenceResultToDetectionResult(
-              ref_result,
-              tip_type,
-              main_profile,
-              display_roi,
-              detect_roi,
-              distance_mask);
-      }
+    const bool reference_stable_present =
+      updatePalmReferenceStableResult(
+        current_slot_id_,
+        ref_result.raw_present);
+
+    if (reference_stable_present) {
+      result = convertPalmReferenceResultToDetectionResult(
+        ref_result,
+        tip_type,
+        main_profile,
+        display_roi,
+        detect_roi,
+        distance_mask,
+        true);
+
+      RCLCPP_WARN_THROTTLE(
+        this->get_logger(),
+        *this->get_clock(),
+        2000,
+        "Palm reference fallback accepted: slot=%d area=%d score=%.3f",
+        current_slot_id_,
+        ref_result.best_area,
+        ref_result.final_score);
+    }
   } else {
-      // 普通 pipeline
-      result = detection_pipeline_->process(
-          preview_bgr,
-          color_depth,
-          distance_mask,
-          display_roi,
-          detect_roi,
-          tip_type,
-          main_profile,
-          makeProfileBundle());
+    // reference 未启用、当前不是 palm，或 reference 加载失败。
+    // 最终结果仍完整保留正常检测结果。
+    resetPalmReferenceFallbackState();
   }
 
   publishCurrentPresent(result.stable_present);
@@ -882,7 +904,8 @@ DetectionResult CurrentTipDetectorNode::convertPalmReferenceResultToDetectionRes
   const TipProfile & main_profile,
   const cv::Rect & display_roi,
   const cv::Rect & detect_roi,
-  const cv::Mat & distance_mask) const
+  const cv::Mat & distance_mask,
+  const bool stable_present) const
 {
   DetectionResult result;
 
@@ -890,7 +913,7 @@ DetectionResult CurrentTipDetectorNode::convertPalmReferenceResultToDetectionRes
   ref_profile.candidate_mask_mode = "reference_diff";
 
   result.tip_type = tip_type;
-  result.active_profile_name = "palm_reference_diff";
+  result.active_profile_name = "palm_reference_fallback";
   result.active_profile = ref_profile;
 
   result.display_roi = display_roi;
@@ -898,7 +921,7 @@ DetectionResult CurrentTipDetectorNode::convertPalmReferenceResultToDetectionRes
   result.distance_mask = distance_mask;
 
   result.raw_present = ref.raw_present;
-  result.stable_present = ref.raw_present;
+  result.stable_present = stable_present;
 
   result.slot_base_depth = 0.0;
   result.slot_base_valid_count = 0;
@@ -913,7 +936,7 @@ DetectionResult CurrentTipDetectorNode::convertPalmReferenceResultToDetectionRes
   }
 
   ProfileEvaluation ev;
-  ev.name = "palm_reference_diff";
+  ev.name = "palm_reference_fallback";
   ev.profile = ref_profile;
 
   ev.depth_candidate_mask = ref.depth_diff_mask;
@@ -948,7 +971,7 @@ DetectionResult CurrentTipDetectorNode::convertPalmReferenceResultToDetectionRes
   best.area = ref.best_area > 0 ? ref.best_area : ref.best_bbox.area();
   best.final_score = ref.final_score;
   best.rejected_reason = ref.rejected_reason;
-  best.source_profile = "palm_reference_diff";
+  best.source_profile = "palm_reference_fallback";
 
   if (ref.best_bbox.area() > 0 && detect_roi.area() > 0) {
     best.center = cv::Point2d(
@@ -1000,6 +1023,56 @@ DetectionResult CurrentTipDetectorNode::convertPalmReferenceResultToDetectionRes
   result.main_eval = ev;
 
   return result;
+}
+
+bool CurrentTipDetectorNode::updatePalmReferenceStableResult(
+  const int slot_id,
+  const bool raw_present)
+{
+  int * consecutive_true = nullptr;
+  int required_frames = 1;
+
+  if (slot_id == 3) {
+    consecutive_true = &palm_reference_slot3_consecutive_true_;
+    required_frames =
+      std::max(1, palm_reference_slot3_params_.stable_required_frames);
+  } else if (slot_id == 4) {
+    consecutive_true = &palm_reference_slot4_consecutive_true_;
+    required_frames =
+      std::max(1, palm_reference_slot4_params_.stable_required_frames);
+  } else {
+    return false;
+  }
+
+  if (!raw_present) {
+    *consecutive_true = 0;
+    return false;
+  }
+
+  *consecutive_true =
+    std::min(*consecutive_true + 1, required_frames);
+
+  return *consecutive_true >= required_frames;
+}
+
+void CurrentTipDetectorNode::resetPalmReferenceFallbackState()
+{
+  palm_reference_slot3_consecutive_true_ = 0;
+  palm_reference_slot4_consecutive_true_ = 0;
+}
+
+bool CurrentTipDetectorNode::palmReferenceLoadedForSlot(
+  const int slot_id) const
+{
+  if (slot_id == 3) {
+    return palm_reference_slot3_loaded_;
+  }
+
+  if (slot_id == 4) {
+    return palm_reference_slot4_loaded_;
+  }
+
+  return false;
 }
 
 void CurrentTipDetectorNode::publishCurrentPresent(const bool present)

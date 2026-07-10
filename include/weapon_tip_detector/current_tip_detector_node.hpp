@@ -96,7 +96,14 @@ private:
     const TipProfile & main_profile,
     const cv::Rect & display_roi,
     const cv::Rect & detect_roi,
-    const cv::Mat & distance_mask) const;
+    const cv::Mat & distance_mask,
+    bool stable_present) const;
+
+  bool updatePalmReferenceStableResult(int slot_id, bool raw_present);
+
+  void resetPalmReferenceFallbackState();
+
+  bool palmReferenceLoadedForSlot(int slot_id) const;
 
 private:
   int current_slot_id_{3};
@@ -184,6 +191,12 @@ private:
   bool palm_reference_enable_{false};
   PalmReferenceSlotParams palm_reference_slot3_params_;
   PalmReferenceSlotParams palm_reference_slot4_params_;
+
+  bool palm_reference_slot3_loaded_{false};
+  bool palm_reference_slot4_loaded_{false};
+
+  int palm_reference_slot3_consecutive_true_{0};
+  int palm_reference_slot4_consecutive_true_{0};
   
   std::unique_ptr<DepthProjector> depth_projector_;
   std::unique_ptr<DetectionPipeline> detection_pipeline_;
