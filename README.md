@@ -205,7 +205,7 @@ msg->data
     fist：RGB-D 检测 + fist_body / fist_stem 双 profile
     palm：RGB-D 检测 + palm_body 单 profile
 
-其中 `palm_reference` 代码和 reference 图片仍然保留，但默认关闭，只作为紧急备用方案。
+此外保留独立的 reference fallback 层，可为 fist（slot 2 / 5）和 palm（slot 3 / 4）提供兜底。正常 RGB-D 检测始终优先，reference 默认关闭，且只有在正常检测完全失败时才会介入。
 
 当前普通检测不再依赖墙面背景深度。`slot_base_depth` 的主要语义是当前运行传入的 `target_distance`，`depth_candidate` 表示位于目标合理深度带内的候选区域。
 
@@ -442,44 +442,224 @@ present=true
 
 * * *
 
-## 10. palm reference 备用方案
+## 10. reference fallback 备用方案
 
-`palm_reference` 代码、参数和 reference 图片仍然保留，但默认不使用。
+reference 是独立于正常检测之外的兜底层，不是主检测方案。
 
-当前 reference 文件：
+固定优先级：
 
-    config/reference/slot3_empty_Color.png
-    config/reference/slot3_empty_Depth.png
-    config/reference/slot4_empty_Color.png
-    config/reference/slot4_empty_Depth.png
+```text
+正常 RGB-D 检测
+        ↓
+正常检测 raw=true 或 stable=true
+        └── 直接使用正常检测结果，reference 不运行
 
-对应 yaml：
+正常检测 raw=false 且 stable=false
+        ↓
+当前类型 reference 已启用，且对应 slot 图片加载成功
+        ↓
+reference 连续多帧通过
+        ├── 是：输出 present=true
+        └── 否：保留正常检测的 false
+```
 
-    palm_reference_slot3_empty_rgb_path: "config/reference/slot3_empty_Color.png"
-    palm_reference_slot3_empty_depth_path: "config/reference/slot3_empty_Depth.png"
-    palm_reference_slot4_empty_rgb_path: "config/reference/slot4_empty_Color.png"
-    palm_reference_slot4_empty_depth_path: "config/reference/slot4_empty_Depth.png"
+因此：
 
-只有在手动设置：
+* reference 不能把正常检测的 `true` 改成 `false`；
+* reference 使用独立的连续帧计数，不会污染正常检测的 stable history；
+* reference 图片缺失、尺寸不匹配或加载失败时，只会禁用对应 slot 的 fallback；
+* 两个 reference 开关都关闭时，运行行为与原来的正常检测一致。
 
-    palm_reference_enable: true
+### 10.1 支持范围
 
-并且当前 slot 是 3 或 4 时，palm 才会走 `PalmReferenceDetector`。
+| Slot | 类型 | reference 候选模式 | 默认连续帧 |
+| :--- | :--- | :--- | :--- |
+| 2 | fist | `rgb_and_depth` | 4 |
+| 3 | palm | `rgb_or_depth` | 3 |
+| 4 | palm | `rgb_or_depth` | 3 |
+| 5 | fist | `rgb_and_depth` | 4 |
 
-reference diff 成功日志通常类似：
+说明：
 
-    profile=palm_reference_diff
-    cand_mode=reference_diff
-    reason=accepted_reference_diff
+* fist reference 更保守，RGB 变化和 Depth 变化必须同时成立；
+* fist reference 使用独立 ignore mask，避免支架、横杆和底部杂物重新产生误检；
+* palm 对遮挡和深度空洞更敏感，因此允许 RGB 或 Depth 形成候选；
+* slot 1、slot 6 的 spear 当前不接入 reference。
+
+### 10.2 红场与蓝场
+
+通过 launch 参数选择当前半场：
+
+```bash
+# 红场
+ros2 launch weapon_tip_detector current_tip_detector.launch.py \
+  current_slot_id:=3 \
+  target_distance:=0.50 \
+  reference_field_side:=red
+
+# 蓝场
+ros2 launch weapon_tip_detector current_tip_detector.launch.py \
+  current_slot_id:=3 \
+  target_distance:=0.50 \
+  reference_field_side:=blue
+```
+
+`reference_field_side` 只允许：
+
+```text
+red
+blue
+```
+
+reference 在节点启动时加载一次。切换红场、蓝场或替换图片后，需要重新启动节点。
+
+### 10.3 图片目录和命名
+
+自动路径规则：
+
+```text
+config/reference/<red|blue>/slotN_empty_Color.png
+config/reference/<red|blue>/slotN_empty_Depth.png
+```
+
+完整目录：
+
+```text
+config/reference/
+├── red/
+│   ├── slot2_empty_Color.png
+│   ├── slot2_empty_Depth.png
+│   ├── slot3_empty_Color.png
+│   ├── slot3_empty_Depth.png
+│   ├── slot4_empty_Color.png
+│   ├── slot4_empty_Depth.png
+│   ├── slot5_empty_Color.png
+│   └── slot5_empty_Depth.png
+└── blue/
+    ├── slot2_empty_Color.png
+    ├── slot2_empty_Depth.png
+    ├── slot3_empty_Color.png
+    ├── slot3_empty_Depth.png
+    ├── slot4_empty_Color.png
+    ├── slot4_empty_Depth.png
+    ├── slot5_empty_Color.png
+    └── slot5_empty_Depth.png
+```
+
+Linux 文件名区分大小写，必须使用：
+
+```text
+Color
+Depth
+```
+
+Color 和 Depth 必须来自同一相机状态和同一空位场景。Depth 必须是单通道 16 位 PNG，不能使用伪彩色深度截图。
+
+### 10.4 YAML 开关
+
+默认关闭：
+
+```yaml
+fist_reference_enable: false
+palm_reference_enable: false
+```
+
+只启用 palm：
+
+```yaml
+fist_reference_enable: false
+palm_reference_enable: true
+```
+
+只启用 fist：
+
+```yaml
+fist_reference_enable: true
+palm_reference_enable: false
+```
+
+全部启用：
+
+```yaml
+fist_reference_enable: true
+palm_reference_enable: true
+```
+
+现场图片还没有采集和验证时，两个开关都必须保持 `false`。
+
+各 slot 的显式路径参数默认留空：
+
+```yaml
+fist_reference_slot2_empty_rgb_path: ""
+fist_reference_slot2_empty_depth_path: ""
+
+palm_reference_slot3_empty_rgb_path: ""
+palm_reference_slot3_empty_depth_path: ""
+
+palm_reference_slot4_empty_rgb_path: ""
+palm_reference_slot4_empty_depth_path: ""
+
+fist_reference_slot5_empty_rgb_path: ""
+fist_reference_slot5_empty_depth_path: ""
+```
+
+留空表示根据：
+
+```yaml
+reference_root_directory: "config/reference"
+reference_field_side: "red"
+```
+
+自动生成路径。不要在 YAML 中固定填写 red 或 blue 路径，否则会覆盖运行时场地选择。
+
+### 10.5 启动日志与检测日志
+
+图片加载成功：
+
+```text
+Fist reference fallback field=red slot2 load=ok
+Fist reference fallback field=red slot5 load=ok
+Palm reference fallback field=red slot3 load=ok
+Palm reference fallback field=red slot4 load=ok
+```
+
+图片不存在或不可用时会显示：
+
+```text
+load=failed
+```
+
+对应 slot 随后只使用正常检测，节点不会因此退出。
+
+reference 真正救回正常漏检时：
+
+```text
+fist reference fallback accepted: slot=2 ...
+palm reference fallback accepted: slot=3 ...
+```
+
+调试 profile：
+
+```text
+fist_reference_fallback
+palm_reference_fallback
+```
+
+成功 reason：
+
+```text
+accepted_reference_fallback
+```
 
 使用原则：
 
-  * 默认不要依赖 reference；
-  * 比赛现场优先使用 `palm_body` 无 reference 检测；
-  * 只有无 reference 在特殊光照或场地中实在不稳时，才临时启用 reference；
-  * 启用 reference 时，slot3 和 slot4 必须分别采集空位图片。
+* 默认依赖正常检测；
+* reference 只在正常检测不稳定时兜底；
+* 红场和蓝场必须分别采集图片；
+* slot 2、3、4、5 必须分别验证；
+* 比赛前必须确认启动日志中的 field、slot 和 `load=ok` 与实际场地一致。
 
-* * *
+---
 
 ## 11. palm_body 主要参数
 
@@ -635,7 +815,7 @@ stable_enabled: true
 | reason | 含义 |
 | :--- | :--- |
 | accepted | 普通检测候选通过 |
-| accepted_reference_diff | palm reference diff 候选通过 |
+| accepted_reference_fallback | fist / palm reference fallback 候选通过 |
 | score_low | 综合分数不够 |
 | area_small | 面积太小 |
 | area_large | 面积太大 |
@@ -723,6 +903,8 @@ ros2 launch weapon_tip_detector current_tip_detector.launch.py current_slot_id:=
 
 如果 RealSense 已经由其他 launch 启动，应避免重复启动相机。
 
+`reference_field_side` 只负责选择红场或蓝场图片。只要 yaml 中的 `fist_reference_enable` 和 `palm_reference_enable` 都为 `false`，reference 就不会运行，图片是否存在也不会影响正常检测。
+
 ---
 
 ## 18. 查看检测结果
@@ -764,79 +946,89 @@ ros2 topic pub /weapon_tip_detector/current_slot_id std_msgs/msg/UInt8 "{data: 3
 
 ## 19. 文件结构
 
-当前版本已经对原来的单文件检测节点进行了结构重构。主要结构如下：
+当前主要结构如下：
 
-    weapon_tip_detector
-    ├── CMakeLists.txt
-    ├── package.xml
-    ├── README.md
-    ├── config
-    │   ├── current_tip_detector.yaml
-    │   └── reference
-    │       ├── slot3_empty_Color.png
-    │       ├── slot3_empty_Depth.png
-    │       ├── slot4_empty_Color.png
-    │       └── slot4_empty_Depth.png
-    ├── launch
-    │   └── current_tip_detector.launch.py
-    ├── include
-    │   └── weapon_tip_detector
-    │       ├── depth_projector.hpp
-    │       ├── detection_pipeline.hpp
-    │       ├── detector_profiles.hpp
-    │       ├── detector_types.hpp
-    │       ├── detector_utils.hpp
-    │       ├── palm_reference_detector.hpp
-    │       └── preview_debugger.hpp
-    └── src
-        ├── current_tip_detector_node.cpp
-        ├── current_tip_detector_node_refactored.cpp
-        ├── depth_projector.cpp
-        ├── detection_pipeline.cpp
-        ├── detector_profiles.cpp
-        ├── detector_utils.cpp
-        ├── palm_reference_detector.cpp
-        └── preview_debugger.cpp
+```text
+weapon_tip_detector
+├── CMakeLists.txt
+├── package.xml
+├── README.md
+├── config
+│   ├── current_tip_detector.yaml
+│   └── reference
+│       ├── red
+│       │   └── slot2 / 3 / 4 / 5 的 Color 与 Depth reference
+│       └── blue
+│           └── slot2 / 3 / 4 / 5 的 Color 与 Depth reference
+├── launch
+│   └── current_tip_detector.launch.py
+├── include
+│   └── weapon_tip_detector
+│       ├── current_tip_detector_node.hpp
+│       ├── depth_projector.hpp
+│       ├── detection_pipeline.hpp
+│       ├── detector_profiles.hpp
+│       ├── detector_types.hpp
+│       ├── detector_utils.hpp
+│       ├── palm_reference_detector.hpp
+│       └── preview_debugger.hpp
+└── src
+    ├── current_tip_detector_node_refactored.cpp
+    ├── depth_projector.cpp
+    ├── detection_pipeline.cpp
+    ├── detector_profiles.cpp
+    ├── detector_utils.cpp
+    ├── palm_reference_detector.cpp
+    └── preview_debugger.cpp
+```
 
 说明：
 
-  * `current_tip_detector_node.cpp`：旧版历史文件，保留作参考；
-  * `current_tip_detector_node_refactored.cpp`：当前实际使用的主节点；
-  * `detection_pipeline.*`：普通 spear / fist / palm_body RGB-D 检测流程；
-  * `palm_reference_detector.*`：palm empty reference diff 备用检测流程；
-  * `detector_profiles.*`：端头 profile 默认参数；
-  * `detector_types.*`：检测结构体和数据类型；
-  * `preview_debugger.*`：OpenCV 调试窗口绘制；
-  * `depth_projector.*`：深度到彩色图坐标投影相关逻辑。
+* `current_tip_detector_node_refactored.cpp`：当前实际使用的主节点，负责正常检测优先和 reference fallback 调度；
+* `detection_pipeline.*`：正常 spear / fist / palm RGB-D 检测流程；
+* `palm_reference_detector.*`：历史文件名暂时保留，内部已经扩展为 slot 2 / 3 / 4 / 5 通用 reference fallback；
+* `detector_profiles.*`：端头 profile 默认参数；
+* `detector_types.*`：检测结构体和数据类型；
+* `preview_debugger.*`：OpenCV 调试窗口绘制；
+* `depth_projector.*`：深度到彩色图坐标投影。
 
-* * *
+---
+
 ## 20. 当前项目状态
 
 当前版本完成了：
 
-  * RealSense RGB-D 输入；
-  * 当前 slot ROI 检测；
-  * depth-to-color 投影；
-  * spear 双 profile；
-  * fist 双 profile；
-  * palm_body 无 reference 单 profile；
-  * palm reference diff 备用方案保留；
-  * OpenCV 调试显示；
-  * stable 历史帧判断；
-  * `/weapon_tip_detector/current_present` 结果输出；
-  * 与串口节点通过 ROS topic 对接；
-  * 代码结构重构，检测流程已从原来的单文件节点拆分为多个功能模块。
+* RealSense RGB-D 输入；
+* 当前 slot ROI 检测；
+* depth-to-color 投影；
+* spear 双 profile 正常检测；
+* fist 双 profile 正常检测；
+* palm 单 profile 正常检测；
+* 正常检测优先、reference 仅在失败后兜底的非侵入式调度；
+* fist slot 2 / 5 reference fallback；
+* palm slot 3 / 4 reference fallback；
+* 红场 / 蓝场两套 reference 路径选择；
+* 各 slot 独立的 reference 加载状态和连续帧计数；
+* OpenCV 调试显示；
+* 普通检测 stable 历史帧判断；
+* `/weapon_tip_detector/current_present` 结果输出；
+* 与串口节点通过 ROS topic 对接。
 
-当前调试结论：
+当前使用结论：
 
-  * `spear`：已通过 `spear_body + spear_stem` 双 profile 调通；
-  * `fist`：已通过 `fist_body + fist_stem` 双 profile 调通；
-  * `palm`：默认使用无 reference 的 `palm_body` 单 profile 检测；
-  * `palm reference diff`：代码和 reference 图片保留，但默认关闭，仅作为紧急备用方案；
-  * 当前普通检测不再依赖墙面背景深度，而是基于 `target_distance` 附近的合理深度带生成 `depth_candidate`。
+* `spear`：只使用正常 `spear_body + spear_stem` 双 profile；
+* `fist`：正常 `fist_body + fist_stem` 始终优先，reference 默认关闭；
+* `palm`：正常 palm 主体检测始终优先，reference 默认关闭；
+* reference 图片缺失或加载失败时，系统自动退化为正常检测；
+* 当前普通检测不依赖墙面背景深度，而是基于 `target_distance` 附近的合理深度带生成 `depth_candidate`；
+* 红蓝场 reference 图片需要现场重新采集并逐 slot 验证后才能启用。
 
 后续开发和调试应以：
 
-    current_tip_detector_node_refactored.cpp
+```text
+current_tip_detector_node_refactored.cpp
+```
 
 为准。
+
+---

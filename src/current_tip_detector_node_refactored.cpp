@@ -133,130 +133,159 @@ void CurrentTipDetectorNode::declareAndLoadParameters()
       reference_field_side_.c_str());
   }
 
+  fist_reference_enable_ =
+    this->declare_parameter<bool>("fist_reference_enable", false);
   palm_reference_enable_ =
     this->declare_parameter<bool>("palm_reference_enable", false);
 
-  // An explicit per-slot path overrides the generated red/blue path.
-  // When empty, paths are generated as:
-  //   <reference_root_directory>/<reference_field_side>/slotN_empty_Color.png
-  //   <reference_root_directory>/<reference_field_side>/slotN_empty_Depth.png
-
-  // slot3
+  // slot2: fist
   {
-    const std::string rgb_override =
-      this->declare_parameter<std::string>(
-        "palm_reference_slot3_empty_rgb_path",
-        "");
-    const std::string depth_override =
-      this->declare_parameter<std::string>(
-        "palm_reference_slot3_empty_depth_path",
-        "");
-
-    palm_reference_slot3_params_.empty_rgb_path =
-      resolveReferencePath(rgb_override, 3, "empty_Color.png");
-    palm_reference_slot3_params_.empty_depth_path =
-      resolveReferencePath(depth_override, 3, "empty_Depth.png");
-
-    palm_reference_slot3_params_.dark_gray_threshold =
-      this->declare_parameter<int>(
-        "palm_reference_slot3_dark_gray_threshold",
-        90);
-    palm_reference_slot3_params_.rgb_diff_threshold =
-      this->declare_parameter<int>(
-        "palm_reference_slot3_rgb_diff_threshold",
-        35);
-    palm_reference_slot3_params_.depth_delta =
-      this->declare_parameter<double>(
-        "palm_reference_slot3_depth_delta",
-        0.04);
-    palm_reference_slot3_params_.allow_depth_hole =
-      this->declare_parameter<bool>(
-        "palm_reference_slot3_allow_depth_hole",
-        true);
-
-    palm_reference_slot3_params_.min_area =
-      this->declare_parameter<int>(
-        "palm_reference_slot3_min_area",
-        300);
-    palm_reference_slot3_params_.min_width =
-      this->declare_parameter<int>(
-        "palm_reference_slot3_min_width",
-        40);
-    palm_reference_slot3_params_.min_height =
-      this->declare_parameter<int>(
-        "palm_reference_slot3_min_height",
-        10);
-    palm_reference_slot3_params_.min_aspect_ratio =
-      this->declare_parameter<double>(
-        "palm_reference_slot3_min_aspect_ratio",
-        1.5);
-    palm_reference_slot3_params_.min_fill_ratio =
-      this->declare_parameter<double>(
-        "palm_reference_slot3_min_fill_ratio",
-        0.18);
-    palm_reference_slot3_params_.stable_required_frames =
-      this->declare_parameter<int>(
-        "palm_reference_slot3_stable_required_frames",
-        3);
+    const std::string rgb_override = this->declare_parameter<std::string>(
+      "fist_reference_slot2_empty_rgb_path", "");
+    const std::string depth_override = this->declare_parameter<std::string>(
+      "fist_reference_slot2_empty_depth_path", "");
+    auto & p = fist_reference_slot2_params_;
+    p.empty_rgb_path = resolveReferencePath(rgb_override, 2, "empty_Color.png");
+    p.empty_depth_path = resolveReferencePath(depth_override, 2, "empty_Depth.png");
+    p.candidate_mask_mode = this->declare_parameter<std::string>(
+      "fist_reference_slot2_candidate_mask_mode", "rgb_and_depth");
+    p.dark_gray_threshold = this->declare_parameter<int>(
+      "fist_reference_slot2_dark_gray_threshold", 80);
+    p.rgb_diff_threshold = this->declare_parameter<int>(
+      "fist_reference_slot2_rgb_diff_threshold", 35);
+    p.depth_delta = this->declare_parameter<double>(
+      "fist_reference_slot2_depth_delta", 0.04);
+    p.allow_depth_hole = this->declare_parameter<bool>(
+      "fist_reference_slot2_allow_depth_hole", false);
+    p.min_area = this->declare_parameter<int>("fist_reference_slot2_min_area", 3000);
+    p.min_width = this->declare_parameter<int>("fist_reference_slot2_min_width", 40);
+    p.min_height = this->declare_parameter<int>("fist_reference_slot2_min_height", 40);
+    p.min_aspect_ratio = this->declare_parameter<double>(
+      "fist_reference_slot2_min_aspect_ratio", 0.35);
+    p.min_fill_ratio = this->declare_parameter<double>(
+      "fist_reference_slot2_min_fill_ratio", 0.10);
+    p.max_area_ratio = this->declare_parameter<double>(
+      "fist_reference_slot2_max_area_ratio", 0.45);
+    p.center_x_min = this->declare_parameter<double>(
+      "fist_reference_slot2_center_x_min", 0.15);
+    p.center_x_max = this->declare_parameter<double>(
+      "fist_reference_slot2_center_x_max", 0.85);
+    p.center_y_min = this->declare_parameter<double>(
+      "fist_reference_slot2_center_y_min", 0.15);
+    p.center_y_max = this->declare_parameter<double>(
+      "fist_reference_slot2_center_y_max", 0.90);
+    p.enable_ignore_mask = this->declare_parameter<bool>(
+      "fist_reference_slot2_enable_ignore_mask", true);
+    p.ignore_rects = declareReferenceIgnoreRects("fist_reference_slot2_ignore_rects");
+    p.stable_required_frames = this->declare_parameter<int>(
+      "fist_reference_slot2_stable_required_frames", 4);
   }
 
-  // slot4
+  // slot3: palm
   {
-    const std::string rgb_override =
-      this->declare_parameter<std::string>(
-        "palm_reference_slot4_empty_rgb_path",
-        "");
-    const std::string depth_override =
-      this->declare_parameter<std::string>(
-        "palm_reference_slot4_empty_depth_path",
-        "");
+    const std::string rgb_override = this->declare_parameter<std::string>(
+      "palm_reference_slot3_empty_rgb_path", "");
+    const std::string depth_override = this->declare_parameter<std::string>(
+      "palm_reference_slot3_empty_depth_path", "");
+    auto & p = palm_reference_slot3_params_;
+    p.empty_rgb_path = resolveReferencePath(rgb_override, 3, "empty_Color.png");
+    p.empty_depth_path = resolveReferencePath(depth_override, 3, "empty_Depth.png");
+    p.candidate_mask_mode = this->declare_parameter<std::string>(
+      "palm_reference_slot3_candidate_mask_mode", "rgb_or_depth");
+    p.dark_gray_threshold = this->declare_parameter<int>(
+      "palm_reference_slot3_dark_gray_threshold", 90);
+    p.rgb_diff_threshold = this->declare_parameter<int>(
+      "palm_reference_slot3_rgb_diff_threshold", 35);
+    p.depth_delta = this->declare_parameter<double>(
+      "palm_reference_slot3_depth_delta", 0.04);
+    p.allow_depth_hole = this->declare_parameter<bool>(
+      "palm_reference_slot3_allow_depth_hole", true);
+    p.min_area = this->declare_parameter<int>("palm_reference_slot3_min_area", 300);
+    p.min_width = this->declare_parameter<int>("palm_reference_slot3_min_width", 40);
+    p.min_height = this->declare_parameter<int>("palm_reference_slot3_min_height", 10);
+    p.min_aspect_ratio = this->declare_parameter<double>(
+      "palm_reference_slot3_min_aspect_ratio", 1.5);
+    p.min_fill_ratio = this->declare_parameter<double>(
+      "palm_reference_slot3_min_fill_ratio", 0.18);
+    p.max_area_ratio = this->declare_parameter<double>(
+      "palm_reference_slot3_max_area_ratio", 0.70);
+    p.stable_required_frames = this->declare_parameter<int>(
+      "palm_reference_slot3_stable_required_frames", 3);
+  }
 
-    palm_reference_slot4_params_.empty_rgb_path =
-      resolveReferencePath(rgb_override, 4, "empty_Color.png");
-    palm_reference_slot4_params_.empty_depth_path =
-      resolveReferencePath(depth_override, 4, "empty_Depth.png");
+  // slot4: palm
+  {
+    const std::string rgb_override = this->declare_parameter<std::string>(
+      "palm_reference_slot4_empty_rgb_path", "");
+    const std::string depth_override = this->declare_parameter<std::string>(
+      "palm_reference_slot4_empty_depth_path", "");
+    auto & p = palm_reference_slot4_params_;
+    p.empty_rgb_path = resolveReferencePath(rgb_override, 4, "empty_Color.png");
+    p.empty_depth_path = resolveReferencePath(depth_override, 4, "empty_Depth.png");
+    p.candidate_mask_mode = this->declare_parameter<std::string>(
+      "palm_reference_slot4_candidate_mask_mode", "rgb_or_depth");
+    p.dark_gray_threshold = this->declare_parameter<int>(
+      "palm_reference_slot4_dark_gray_threshold", 90);
+    p.rgb_diff_threshold = this->declare_parameter<int>(
+      "palm_reference_slot4_rgb_diff_threshold", 35);
+    p.depth_delta = this->declare_parameter<double>(
+      "palm_reference_slot4_depth_delta", 0.04);
+    p.allow_depth_hole = this->declare_parameter<bool>(
+      "palm_reference_slot4_allow_depth_hole", true);
+    p.min_area = this->declare_parameter<int>("palm_reference_slot4_min_area", 300);
+    p.min_width = this->declare_parameter<int>("palm_reference_slot4_min_width", 40);
+    p.min_height = this->declare_parameter<int>("palm_reference_slot4_min_height", 10);
+    p.min_aspect_ratio = this->declare_parameter<double>(
+      "palm_reference_slot4_min_aspect_ratio", 1.5);
+    p.min_fill_ratio = this->declare_parameter<double>(
+      "palm_reference_slot4_min_fill_ratio", 0.18);
+    p.max_area_ratio = this->declare_parameter<double>(
+      "palm_reference_slot4_max_area_ratio", 0.70);
+    p.stable_required_frames = this->declare_parameter<int>(
+      "palm_reference_slot4_stable_required_frames", 3);
+  }
 
-    palm_reference_slot4_params_.dark_gray_threshold =
-      this->declare_parameter<int>(
-        "palm_reference_slot4_dark_gray_threshold",
-        90);
-    palm_reference_slot4_params_.rgb_diff_threshold =
-      this->declare_parameter<int>(
-        "palm_reference_slot4_rgb_diff_threshold",
-        35);
-    palm_reference_slot4_params_.depth_delta =
-      this->declare_parameter<double>(
-        "palm_reference_slot4_depth_delta",
-        0.04);
-    palm_reference_slot4_params_.allow_depth_hole =
-      this->declare_parameter<bool>(
-        "palm_reference_slot4_allow_depth_hole",
-        true);
-
-    palm_reference_slot4_params_.min_area =
-      this->declare_parameter<int>(
-        "palm_reference_slot4_min_area",
-        300);
-    palm_reference_slot4_params_.min_width =
-      this->declare_parameter<int>(
-        "palm_reference_slot4_min_width",
-        40);
-    palm_reference_slot4_params_.min_height =
-      this->declare_parameter<int>(
-        "palm_reference_slot4_min_height",
-        10);
-    palm_reference_slot4_params_.min_aspect_ratio =
-      this->declare_parameter<double>(
-        "palm_reference_slot4_min_aspect_ratio",
-        1.5);
-    palm_reference_slot4_params_.min_fill_ratio =
-      this->declare_parameter<double>(
-        "palm_reference_slot4_min_fill_ratio",
-        0.18);
-    palm_reference_slot4_params_.stable_required_frames =
-      this->declare_parameter<int>(
-        "palm_reference_slot4_stable_required_frames",
-        3);
+  // slot5: fist
+  {
+    const std::string rgb_override = this->declare_parameter<std::string>(
+      "fist_reference_slot5_empty_rgb_path", "");
+    const std::string depth_override = this->declare_parameter<std::string>(
+      "fist_reference_slot5_empty_depth_path", "");
+    auto & p = fist_reference_slot5_params_;
+    p.empty_rgb_path = resolveReferencePath(rgb_override, 5, "empty_Color.png");
+    p.empty_depth_path = resolveReferencePath(depth_override, 5, "empty_Depth.png");
+    p.candidate_mask_mode = this->declare_parameter<std::string>(
+      "fist_reference_slot5_candidate_mask_mode", "rgb_and_depth");
+    p.dark_gray_threshold = this->declare_parameter<int>(
+      "fist_reference_slot5_dark_gray_threshold", 80);
+    p.rgb_diff_threshold = this->declare_parameter<int>(
+      "fist_reference_slot5_rgb_diff_threshold", 35);
+    p.depth_delta = this->declare_parameter<double>(
+      "fist_reference_slot5_depth_delta", 0.04);
+    p.allow_depth_hole = this->declare_parameter<bool>(
+      "fist_reference_slot5_allow_depth_hole", false);
+    p.min_area = this->declare_parameter<int>("fist_reference_slot5_min_area", 3000);
+    p.min_width = this->declare_parameter<int>("fist_reference_slot5_min_width", 40);
+    p.min_height = this->declare_parameter<int>("fist_reference_slot5_min_height", 40);
+    p.min_aspect_ratio = this->declare_parameter<double>(
+      "fist_reference_slot5_min_aspect_ratio", 0.35);
+    p.min_fill_ratio = this->declare_parameter<double>(
+      "fist_reference_slot5_min_fill_ratio", 0.10);
+    p.max_area_ratio = this->declare_parameter<double>(
+      "fist_reference_slot5_max_area_ratio", 0.45);
+    p.center_x_min = this->declare_parameter<double>(
+      "fist_reference_slot5_center_x_min", 0.15);
+    p.center_x_max = this->declare_parameter<double>(
+      "fist_reference_slot5_center_x_max", 0.85);
+    p.center_y_min = this->declare_parameter<double>(
+      "fist_reference_slot5_center_y_min", 0.15);
+    p.center_y_max = this->declare_parameter<double>(
+      "fist_reference_slot5_center_y_max", 0.90);
+    p.enable_ignore_mask = this->declare_parameter<bool>(
+      "fist_reference_slot5_enable_ignore_mask", true);
+    p.ignore_rects = declareReferenceIgnoreRects("fist_reference_slot5_ignore_rects");
+    p.stable_required_frames = this->declare_parameter<int>(
+      "fist_reference_slot5_stable_required_frames", 4);
   }
 
   if (slot_tip_types_.size() != 6) {
@@ -344,37 +373,62 @@ void CurrentTipDetectorNode::setupModules()
   detection_pipeline_ = std::make_unique<DetectionPipeline>(makeDetectionPipelineConfig());
   preview_debugger_ = std::make_unique<PreviewDebugger>(makePreviewDebuggerConfig());
 
-  if (palm_reference_enable_ && reference_field_side_valid_) {
-    palm_reference_slot3_loaded_ =
-      palm_reference_detector_.loadReference(3, palm_reference_slot3_params_);
-    palm_reference_slot4_loaded_ =
-      palm_reference_detector_.loadReference(4, palm_reference_slot4_params_);
+  if (reference_field_side_valid_) {
+    if (fist_reference_enable_) {
+      fist_reference_slot2_loaded_ =
+        reference_fallback_detector_.loadReference(2, fist_reference_slot2_params_);
+      fist_reference_slot5_loaded_ =
+        reference_fallback_detector_.loadReference(5, fist_reference_slot5_params_);
 
-    RCLCPP_INFO(
-      this->get_logger(),
-      "Palm reference fallback field=%s slot3 load: %s, rgb=%s, depth=%s",
-      reference_field_side_.c_str(),
-      palm_reference_slot3_loaded_ ? "ok" : "failed",
-      palm_reference_slot3_params_.empty_rgb_path.c_str(),
-      palm_reference_slot3_params_.empty_depth_path.c_str());
+      RCLCPP_INFO(
+        this->get_logger(),
+        "Fist reference fallback field=%s slot2 load=%s rgb=%s depth=%s",
+        reference_field_side_.c_str(),
+        fist_reference_slot2_loaded_ ? "ok" : "failed",
+        fist_reference_slot2_params_.empty_rgb_path.c_str(),
+        fist_reference_slot2_params_.empty_depth_path.c_str());
+      RCLCPP_INFO(
+        this->get_logger(),
+        "Fist reference fallback field=%s slot5 load=%s rgb=%s depth=%s",
+        reference_field_side_.c_str(),
+        fist_reference_slot5_loaded_ ? "ok" : "failed",
+        fist_reference_slot5_params_.empty_rgb_path.c_str(),
+        fist_reference_slot5_params_.empty_depth_path.c_str());
+    }
 
-    RCLCPP_INFO(
-      this->get_logger(),
-      "Palm reference fallback field=%s slot4 load: %s, rgb=%s, depth=%s",
-      reference_field_side_.c_str(),
-      palm_reference_slot4_loaded_ ? "ok" : "failed",
-      palm_reference_slot4_params_.empty_rgb_path.c_str(),
-      palm_reference_slot4_params_.empty_depth_path.c_str());
-  } else if (palm_reference_enable_) {
+    if (palm_reference_enable_) {
+      palm_reference_slot3_loaded_ =
+        reference_fallback_detector_.loadReference(3, palm_reference_slot3_params_);
+      palm_reference_slot4_loaded_ =
+        reference_fallback_detector_.loadReference(4, palm_reference_slot4_params_);
+
+      RCLCPP_INFO(
+        this->get_logger(),
+        "Palm reference fallback field=%s slot3 load=%s rgb=%s depth=%s",
+        reference_field_side_.c_str(),
+        palm_reference_slot3_loaded_ ? "ok" : "failed",
+        palm_reference_slot3_params_.empty_rgb_path.c_str(),
+        palm_reference_slot3_params_.empty_depth_path.c_str());
+      RCLCPP_INFO(
+        this->get_logger(),
+        "Palm reference fallback field=%s slot4 load=%s rgb=%s depth=%s",
+        reference_field_side_.c_str(),
+        palm_reference_slot4_loaded_ ? "ok" : "failed",
+        palm_reference_slot4_params_.empty_rgb_path.c_str(),
+        palm_reference_slot4_params_.empty_depth_path.c_str());
+    }
+  } else if (fist_reference_enable_ || palm_reference_enable_) {
     RCLCPP_WARN(
       this->get_logger(),
-      "Palm reference fallback requested but reference_field_side='%s' is invalid. "
-      "Fallback is unavailable; normal detection remains active.",
+      "Reference fallback requested but reference_field_side='%s' is invalid. "
+      "Normal detection remains active.",
       reference_field_side_.c_str());
-  } else {
+  }
+
+  if (!fist_reference_enable_ && !palm_reference_enable_) {
     RCLCPP_INFO(
       this->get_logger(),
-      "Palm reference fallback disabled. Configured field=%s",
+      "Reference fallback disabled. Configured field=%s",
       reference_field_side_.c_str());
   }
 
@@ -491,6 +545,36 @@ std::string CurrentTipDetectorNode::resolveReferencePath(
 
   return resolvePackagePath(generated_path);
 }
+
+std::vector<cv::Rect2d>
+CurrentTipDetectorNode::declareReferenceIgnoreRects(
+  const std::string & parameter_name)
+{
+  const std::vector<double> values =
+    this->declare_parameter<std::vector<double>>(
+      parameter_name,
+      std::vector<double>{});
+
+  std::vector<cv::Rect2d> rects;
+  if (values.size() % 4 != 0) {
+    RCLCPP_WARN(
+      this->get_logger(),
+      "%s size is %zu, expected a multiple of 4. Ignore mask is empty.",
+      parameter_name.c_str(),
+      values.size());
+    return rects;
+  }
+
+  for (size_t i = 0; i + 3 < values.size(); i += 4) {
+    rects.emplace_back(
+      values.at(i + 0),
+      values.at(i + 1),
+      values.at(i + 2),
+      values.at(i + 3));
+  }
+  return rects;
+}
+
 
 TipProfile CurrentTipDetectorNode::declareProfile(
   const std::string & prefix,
@@ -815,7 +899,7 @@ void CurrentTipDetectorNode::currentSlotCallback(
     detection_pipeline_->resetStableHistory();
   }
 
-  resetPalmReferenceFallbackState();
+  resetReferenceFallbackState();
 
   RCLCPP_INFO(
     this->get_logger(),
@@ -960,31 +1044,33 @@ void CurrentTipDetectorNode::syncedImageCallback(
     !result.raw_present &&
     !result.stable_present;
 
-  const bool use_palm_reference_fallback =
+  const bool reference_enabled_for_type =
+    (tip_type == "palm" && palm_reference_enable_) ||
+    (tip_type == "fist" && fist_reference_enable_);
+
+  const bool use_reference_fallback =
     normal_failed &&
-    palm_reference_enable_ &&
-    tip_type == "palm" &&
-    (current_slot_id_ == 3 || current_slot_id_ == 4) &&
-    palmReferenceLoadedForSlot(current_slot_id_);
+    reference_enabled_for_type &&
+    reference_field_side_valid_ &&
+    referenceLoadedForSlot(current_slot_id_);
 
   if (!normal_failed) {
-    // 正常方法有证据或已经成功，清空取巧方法的历史。
-    resetPalmReferenceFallbackState();
-  } else if (use_palm_reference_fallback) {
+    resetReferenceFallbackState();
+  } else if (use_reference_fallback) {
     const PalmReferenceResult ref_result =
-      palm_reference_detector_.evaluate(
+      reference_fallback_detector_.evaluate(
         current_slot_id_,
         preview_bgr,
         color_depth,
         detect_roi);
 
     const bool reference_stable_present =
-      updatePalmReferenceStableResult(
+      updateReferenceFallbackStableResult(
         current_slot_id_,
         ref_result.raw_present);
 
     if (reference_stable_present) {
-      result = convertPalmReferenceResultToDetectionResult(
+      result = convertReferenceFallbackResultToDetectionResult(
         ref_result,
         tip_type,
         main_profile,
@@ -997,15 +1083,14 @@ void CurrentTipDetectorNode::syncedImageCallback(
         this->get_logger(),
         *this->get_clock(),
         2000,
-        "Palm reference fallback accepted: slot=%d area=%d score=%.3f",
+        "%s reference fallback accepted: slot=%d area=%d score=%.3f",
+        tip_type.c_str(),
         current_slot_id_,
         ref_result.best_area,
         ref_result.final_score);
     }
   } else {
-    // reference 未启用、当前不是 palm，或 reference 加载失败。
-    // 最终结果仍完整保留正常检测结果。
-    resetPalmReferenceFallbackState();
+    resetReferenceFallbackState();
   }
 
   publishCurrentPresent(result.stable_present);
@@ -1018,7 +1103,7 @@ void CurrentTipDetectorNode::syncedImageCallback(
   logDetectionResult(result);
 }
 
-DetectionResult CurrentTipDetectorNode::convertPalmReferenceResultToDetectionResult(
+DetectionResult CurrentTipDetectorNode::convertReferenceFallbackResultToDetectionResult(
   const PalmReferenceResult & ref,
   const std::string & tip_type,
   const TipProfile & main_profile,
@@ -1033,7 +1118,7 @@ DetectionResult CurrentTipDetectorNode::convertPalmReferenceResultToDetectionRes
   ref_profile.candidate_mask_mode = "reference_diff";
 
   result.tip_type = tip_type;
-  result.active_profile_name = "palm_reference_fallback";
+  result.active_profile_name = tip_type + "_reference_fallback";
   result.active_profile = ref_profile;
 
   result.display_roi = display_roi;
@@ -1056,7 +1141,7 @@ DetectionResult CurrentTipDetectorNode::convertPalmReferenceResultToDetectionRes
   }
 
   ProfileEvaluation ev;
-  ev.name = "palm_reference_fallback";
+  ev.name = tip_type + "_reference_fallback";
   ev.profile = ref_profile;
 
   ev.depth_candidate_mask = ref.depth_diff_mask;
@@ -1091,7 +1176,7 @@ DetectionResult CurrentTipDetectorNode::convertPalmReferenceResultToDetectionRes
   best.area = ref.best_area > 0 ? ref.best_area : ref.best_bbox.area();
   best.final_score = ref.final_score;
   best.rejected_reason = ref.rejected_reason;
-  best.source_profile = "palm_reference_fallback";
+  best.source_profile = tip_type + "_reference_fallback";
 
   if (ref.best_bbox.area() > 0 && detect_roi.area() > 0) {
     best.center = cv::Point2d(
@@ -1145,21 +1230,25 @@ DetectionResult CurrentTipDetectorNode::convertPalmReferenceResultToDetectionRes
   return result;
 }
 
-bool CurrentTipDetectorNode::updatePalmReferenceStableResult(
+bool CurrentTipDetectorNode::updateReferenceFallbackStableResult(
   const int slot_id,
   const bool raw_present)
 {
   int * consecutive_true = nullptr;
   int required_frames = 1;
 
-  if (slot_id == 3) {
+  if (slot_id == 2) {
+    consecutive_true = &fist_reference_slot2_consecutive_true_;
+    required_frames = std::max(1, fist_reference_slot2_params_.stable_required_frames);
+  } else if (slot_id == 3) {
     consecutive_true = &palm_reference_slot3_consecutive_true_;
-    required_frames =
-      std::max(1, palm_reference_slot3_params_.stable_required_frames);
+    required_frames = std::max(1, palm_reference_slot3_params_.stable_required_frames);
   } else if (slot_id == 4) {
     consecutive_true = &palm_reference_slot4_consecutive_true_;
-    required_frames =
-      std::max(1, palm_reference_slot4_params_.stable_required_frames);
+    required_frames = std::max(1, palm_reference_slot4_params_.stable_required_frames);
+  } else if (slot_id == 5) {
+    consecutive_true = &fist_reference_slot5_consecutive_true_;
+    required_frames = std::max(1, fist_reference_slot5_params_.stable_required_frames);
   } else {
     return false;
   }
@@ -1169,29 +1258,32 @@ bool CurrentTipDetectorNode::updatePalmReferenceStableResult(
     return false;
   }
 
-  *consecutive_true =
-    std::min(*consecutive_true + 1, required_frames);
-
+  *consecutive_true = std::min(*consecutive_true + 1, required_frames);
   return *consecutive_true >= required_frames;
 }
 
-void CurrentTipDetectorNode::resetPalmReferenceFallbackState()
+void CurrentTipDetectorNode::resetReferenceFallbackState()
 {
+  fist_reference_slot2_consecutive_true_ = 0;
   palm_reference_slot3_consecutive_true_ = 0;
   palm_reference_slot4_consecutive_true_ = 0;
+  fist_reference_slot5_consecutive_true_ = 0;
 }
 
-bool CurrentTipDetectorNode::palmReferenceLoadedForSlot(
-  const int slot_id) const
+bool CurrentTipDetectorNode::referenceLoadedForSlot(const int slot_id) const
 {
+  if (slot_id == 2) {
+    return fist_reference_slot2_loaded_;
+  }
   if (slot_id == 3) {
     return palm_reference_slot3_loaded_;
   }
-
   if (slot_id == 4) {
     return palm_reference_slot4_loaded_;
   }
-
+  if (slot_id == 5) {
+    return fist_reference_slot5_loaded_;
+  }
   return false;
 }
 

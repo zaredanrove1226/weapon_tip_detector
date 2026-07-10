@@ -90,7 +90,7 @@ private:
 
   std::string resolvePackagePath(const std::string & path) const;
 
-  DetectionResult convertPalmReferenceResultToDetectionResult(
+  DetectionResult convertReferenceFallbackResultToDetectionResult(
     const PalmReferenceResult & ref,
     const std::string & tip_type,
     const TipProfile & main_profile,
@@ -99,11 +99,14 @@ private:
     const cv::Mat & distance_mask,
     bool stable_present) const;
 
-  bool updatePalmReferenceStableResult(int slot_id, bool raw_present);
+  bool updateReferenceFallbackStableResult(int slot_id, bool raw_present);
 
-  void resetPalmReferenceFallbackState();
+  void resetReferenceFallbackState();
 
-  bool palmReferenceLoadedForSlot(int slot_id) const;
+  bool referenceLoadedForSlot(int slot_id) const;
+
+  std::vector<cv::Rect2d> declareReferenceIgnoreRects(
+    const std::string & parameter_name);
 
   bool isValidReferenceFieldSide(const std::string & field_side) const;
 
@@ -199,22 +202,30 @@ private:
   std::string reference_root_directory_{"config/reference"};
   bool reference_field_side_valid_{true};
 
+  bool fist_reference_enable_{false};
   bool palm_reference_enable_{false};
+
+  PalmReferenceSlotParams fist_reference_slot2_params_;
   PalmReferenceSlotParams palm_reference_slot3_params_;
   PalmReferenceSlotParams palm_reference_slot4_params_;
+  PalmReferenceSlotParams fist_reference_slot5_params_;
 
+  bool fist_reference_slot2_loaded_{false};
   bool palm_reference_slot3_loaded_{false};
   bool palm_reference_slot4_loaded_{false};
+  bool fist_reference_slot5_loaded_{false};
 
+  int fist_reference_slot2_consecutive_true_{0};
   int palm_reference_slot3_consecutive_true_{0};
   int palm_reference_slot4_consecutive_true_{0};
-  
+  int fist_reference_slot5_consecutive_true_{0};
+
   std::unique_ptr<DepthProjector> depth_projector_;
   std::unique_ptr<DetectionPipeline> detection_pipeline_;
   std::unique_ptr<PreviewDebugger> preview_debugger_;
 
   // 新增 PalmReferenceDetector 成员
-  PalmReferenceDetector palm_reference_detector_;
+  PalmReferenceDetector reference_fallback_detector_;
 };
 
 }  // namespace weapon_tip_detector

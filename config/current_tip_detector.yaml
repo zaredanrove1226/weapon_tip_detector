@@ -380,22 +380,63 @@ current_tip_detector_node:
 
     ############################################################
     # reference fallback
-    #
-    # 正常检测始终优先；reference 仅在正常检测完全失败后兜底。
-    # 目前仍只接入 palm（slot 3 / slot 4），并且默认关闭。
-    #
-    # reference_field_side 只允许 red / blue。
-    # 当每个 slot 的显式路径为空时，程序自动生成：
-    #   config/reference/<red|blue>/slotN_empty_Color.png
-    #   config/reference/<red|blue>/slotN_empty_Depth.png
+    # 正常检测始终优先，reference 只在正常检测完全失败后兜底。
     ############################################################
     reference_field_side: "red"
     reference_root_directory: "config/reference"
+
+    # Reference 文件命名规则（Linux 大小写敏感）：
+    #   config/reference/<red|blue>/slotN_empty_Color.png
+    #   config/reference/<red|blue>/slotN_empty_Depth.png
+    #
+    # 当前需要准备的文件：
+    #   red/slot2_empty_Color.png    red/slot2_empty_Depth.png
+    #   red/slot3_empty_Color.png    red/slot3_empty_Depth.png
+    #   red/slot4_empty_Color.png    red/slot4_empty_Depth.png
+    #   red/slot5_empty_Color.png    red/slot5_empty_Depth.png
+    #   blue/slot2_empty_Color.png   blue/slot2_empty_Depth.png
+    #   blue/slot3_empty_Color.png   blue/slot3_empty_Depth.png
+    #   blue/slot4_empty_Color.png   blue/slot4_empty_Depth.png
+    #   blue/slot5_empty_Color.png   blue/slot5_empty_Depth.png
+    #
+    # 下方各 slot 的显式路径必须保持为空字符串：
+    # 留空时程序根据 reference_field_side 自动选择 red 或 blue；
+    # 填成固定 red/blue 路径会破坏运行时场地切换。
+    fist_reference_enable: false
     palm_reference_enable: false
 
-    # 留空表示使用上面的红/蓝场自动路径；非空时作为显式覆盖。
+    # fist slot 2: strict RGB AND depth
+    fist_reference_slot2_empty_rgb_path: ""
+    fist_reference_slot2_empty_depth_path: ""
+    fist_reference_slot2_candidate_mask_mode: "rgb_and_depth"
+    fist_reference_slot2_dark_gray_threshold: 80
+    fist_reference_slot2_rgb_diff_threshold: 35
+    fist_reference_slot2_depth_delta: 0.04
+    fist_reference_slot2_allow_depth_hole: false
+    fist_reference_slot2_min_area: 3000
+    fist_reference_slot2_min_width: 40
+    fist_reference_slot2_min_height: 40
+    fist_reference_slot2_min_aspect_ratio: 0.35
+    fist_reference_slot2_min_fill_ratio: 0.10
+    fist_reference_slot2_max_area_ratio: 0.45
+    fist_reference_slot2_center_x_min: 0.15
+    fist_reference_slot2_center_x_max: 0.85
+    fist_reference_slot2_center_y_min: 0.15
+    fist_reference_slot2_center_y_max: 0.90
+    fist_reference_slot2_enable_ignore_mask: true
+    fist_reference_slot2_ignore_rects: [
+      0.00, 0.00, 0.20, 1.00,
+      0.00, 0.00, 1.00, 0.22,
+      0.62, 0.00, 0.38, 1.00,
+      0.50, 0.20, 0.16, 0.34,
+      0.24, 0.78, 0.42, 0.22
+    ]
+    fist_reference_slot2_stable_required_frames: 4
+
+    # palm slot 3
     palm_reference_slot3_empty_rgb_path: ""
     palm_reference_slot3_empty_depth_path: ""
+    palm_reference_slot3_candidate_mask_mode: "rgb_or_depth"
     palm_reference_slot3_dark_gray_threshold: 90
     palm_reference_slot3_rgb_diff_threshold: 35
     palm_reference_slot3_depth_delta: 0.04
@@ -405,10 +446,13 @@ current_tip_detector_node:
     palm_reference_slot3_min_height: 35
     palm_reference_slot3_min_aspect_ratio: 0.35
     palm_reference_slot3_min_fill_ratio: 0.05
+    palm_reference_slot3_max_area_ratio: 0.70
     palm_reference_slot3_stable_required_frames: 3
 
+    # palm slot 4
     palm_reference_slot4_empty_rgb_path: ""
     palm_reference_slot4_empty_depth_path: ""
+    palm_reference_slot4_candidate_mask_mode: "rgb_or_depth"
     palm_reference_slot4_dark_gray_threshold: 90
     palm_reference_slot4_rgb_diff_threshold: 35
     palm_reference_slot4_depth_delta: 0.04
@@ -418,4 +462,33 @@ current_tip_detector_node:
     palm_reference_slot4_min_height: 40
     palm_reference_slot4_min_aspect_ratio: 0.45
     palm_reference_slot4_min_fill_ratio: 0.08
+    palm_reference_slot4_max_area_ratio: 0.70
     palm_reference_slot4_stable_required_frames: 3
+
+    # fist slot 5: strict RGB AND depth
+    fist_reference_slot5_empty_rgb_path: ""
+    fist_reference_slot5_empty_depth_path: ""
+    fist_reference_slot5_candidate_mask_mode: "rgb_and_depth"
+    fist_reference_slot5_dark_gray_threshold: 80
+    fist_reference_slot5_rgb_diff_threshold: 35
+    fist_reference_slot5_depth_delta: 0.04
+    fist_reference_slot5_allow_depth_hole: false
+    fist_reference_slot5_min_area: 3000
+    fist_reference_slot5_min_width: 40
+    fist_reference_slot5_min_height: 40
+    fist_reference_slot5_min_aspect_ratio: 0.35
+    fist_reference_slot5_min_fill_ratio: 0.10
+    fist_reference_slot5_max_area_ratio: 0.45
+    fist_reference_slot5_center_x_min: 0.15
+    fist_reference_slot5_center_x_max: 0.85
+    fist_reference_slot5_center_y_min: 0.15
+    fist_reference_slot5_center_y_max: 0.90
+    fist_reference_slot5_enable_ignore_mask: true
+    fist_reference_slot5_ignore_rects: [
+      0.00, 0.00, 0.20, 1.00,
+      0.00, 0.00, 1.00, 0.22,
+      0.62, 0.00, 0.38, 1.00,
+      0.50, 0.20, 0.16, 0.34,
+      0.24, 0.78, 0.42, 0.22
+    ]
+    fist_reference_slot5_stable_required_frames: 4
